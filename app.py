@@ -10,7 +10,9 @@ from bazi_core import BRANCHES, ELS, STEMS, STEM_EL, calculate, mode_info
 st.set_page_config(page_title="八字旺財日", page_icon="🧧", layout="centered")
 st.markdown(
     "<style>h1{white-space:nowrap;font-size:1.7rem!important}"
-    ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}</style>",
+    ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}"
+    "div[data-testid='stHorizontalBlock']{flex-wrap:nowrap!important;gap:.4rem!important}"
+    "div[data-testid='stColumn']{min-width:0!important;flex:1 1 0!important}</style>",
     unsafe_allow_html=True,
 )
 st.title("八字旺財日")
