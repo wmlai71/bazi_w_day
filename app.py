@@ -83,7 +83,7 @@ st.markdown(
     ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}"
     "div[data-testid='stHorizontalBlock']{flex-wrap:nowrap!important;gap:.4rem!important}"
     "div[data-testid='stColumn']{min-width:0!important;flex:1 1 0!important}"
-    "div[data-baseweb='popover'] ul{max-height:55vh!important}</style>",
+    "div[data-baseweb='popover'] ul{max-height:32vh!important;overflow-y:auto!important}div[data-baseweb='select'] input{pointer-events:none!important}</style>",
     unsafe_allow_html=True,
 )
 st.title("八字旺財日")
@@ -136,11 +136,20 @@ try:
         """
         const doc = window.parent.document;
         const fix = () => doc.querySelectorAll("div[data-baseweb='select'] input")
-          .forEach(i => { i.readOnly = true; i.setAttribute('inputmode','none'); });
+          .forEach(i => {
+            i.readOnly = true;
+            i.setAttribute('readonly','');
+            i.setAttribute('inputmode','none');
+            i.setAttribute('tabindex','-1');
+            if (!i.__baziNoKb) {
+              i.__baziNoKb = true;
+              i.addEventListener('focus', () => setTimeout(() => i.blur(), 50));
+            }
+          });
         fix();
         if (!window.parent.__baziSelectFix) {
           window.parent.__baziSelectFix = new MutationObserver(fix);
-          window.parent.__baziSelectFix.observe(doc.body, {childList:true, subtree:true});
+          window.parent.__baziSelectFix.observe(doc.body, {childList:true, subtree:true, attributes:true, attributeFilter:['readonly','inputmode']});
         }
         return true;
         """,
