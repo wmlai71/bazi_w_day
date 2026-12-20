@@ -83,7 +83,7 @@ st.markdown(
     ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}"
     "div[data-testid='stHorizontalBlock']{flex-wrap:nowrap!important;gap:.4rem!important}"
     "div[data-testid='stColumn']{min-width:0!important;flex:1 1 0!important}"
-    "div[data-baseweb='popover'] ul{max-height:32vh!important;overflow-y:auto!important}div[data-baseweb='select'] input{pointer-events:none!important}</style>",
+    "div[data-baseweb='popover'] ul{max-height:20vh!important;overflow-y:auto!important}div[data-baseweb='popover'] li{padding-top:6px!important;padding-bottom:6px!important}div[data-baseweb='select'] input{pointer-events:none!important}</style>",
     unsafe_allow_html=True,
 )
 st.title("八字旺財日")
