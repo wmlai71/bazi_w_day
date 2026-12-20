@@ -65,10 +65,31 @@ st.markdown(
     "<style>h1{white-space:nowrap;font-size:1.7rem!important}"
     ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}"
     "div[data-testid='stHorizontalBlock']{flex-wrap:nowrap!important;gap:.4rem!important}"
-    "div[data-testid='stColumn']{min-width:0!important;flex:1 1 0!important}</style>",
+    "div[data-testid='stColumn']{min-width:0!important;flex:1 1 0!important}"
+    "div[data-baseweb='popover'] ul{max-height:55vh!important}</style>",
     unsafe_allow_html=True,
 )
 st.title("八字旺財日")
+# 手機上撳下拉框唔好彈鍵盤遮住選項：將 select 入面嘅搜尋輸入框設為唯讀
+try:
+    from streamlit_js import st_js as _st_js
+
+    _st_js(
+        """
+        const doc = window.parent.document;
+        const fix = () => doc.querySelectorAll("div[data-baseweb='select'] input")
+          .forEach(i => { i.readOnly = true; i.setAttribute('inputmode','none'); });
+        fix();
+        if (!window.parent.__baziSelectFix) {
+          window.parent.__baziSelectFix = new MutationObserver(fix);
+          window.parent.__baziSelectFix.observe(doc.body, {childList:true, subtree:true});
+        }
+        return true;
+        """,
+        key="disable_select_keyboard",
+    )
+except Exception:
+    pass
 st.info(
     "**1.** 先到排盤網站查詢八字（輸入農曆或西曆，性別要選正確，會影響大運；姓名可填假名）\n\n"
     "**2.** 之後按照結果輸入：四柱八個字、身旺／身弱、喜用／忌神、現行大運（可不輸入）。\n\n"
