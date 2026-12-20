@@ -45,8 +45,8 @@ def save_local_records(records):
 
 def clear_all_records():
     st.session_state["records"] = {}
-    for widget_key in [k for k in st.session_state if k.startswith("rec_")]:
-        del st.session_state[widget_key]
+    # 換一代 widget key，令下拉框重新建立，避免舊選項被前端狀態還原
+    st.session_state["rec_generation"] = st.session_state.get("rec_generation", 0) + 1
     st.session_state["ls_pending_save"] = True
     st.session_state["confirm_clear"] = False
 
@@ -164,7 +164,7 @@ if "result" in st.session_state:
             key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
             options = ["未記錄", "有意外收入", "投資賺", "破財", "無事"]
             current = records.get(key, "未記錄")
-            widget_key = f"rec_{key}"
+            widget_key = f"rec_{st.session_state.get('rec_generation', 0)}_{key}"
             st.selectbox("回測記錄", options,
                          index=options.index(current), key=widget_key,
                          on_change=on_record_change, args=(widget_key, key))
