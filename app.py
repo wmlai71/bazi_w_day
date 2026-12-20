@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -7,7 +8,59 @@ import streamlit as st
 
 from bazi_core import BRANCHES, ELS, STEMS, STEM_EL, calculate, mode_info
 
-st.set_page_config(page_title="八字旺財日", page_icon="🧧", layout="centered")
+
+LS_KEY = "bazi_wealth_day_records"
+
+
+def load_local_records():
+    """由瀏覽器 localStorage 載入回測記錄；未載入完成回傳 None。"""
+    from streamlit_js import st_js
+
+    result = st_js(
+        f"return localStorage.getItem('{LS_KEY}');", key="ls_load_records"
+    )
+    if not result:
+        return None
+    raw = result[0] if isinstance(result, (list, tuple)) else result
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_local_records(records):
+    from streamlit_js import st_js
+
+    counter = st.session_state.get("ls_save_counter", 0) + 1
+    st.session_state["ls_save_counter"] = counter
+    payload = json.dumps(records, ensure_ascii=False)
+    st_js(
+        f"localStorage.setItem('{LS_KEY}', {json.dumps(payload)}); return true;",
+        key=f"ls_save_records_{counter}",
+    )
+
+
+def clear_all_records():
+    st.session_state["records"] = {}
+    for widget_key in [k for k in st.session_state if k.startswith("rec_")]:
+        del st.session_state[widget_key]
+    st.session_state["ls_pending_save"] = True
+    st.session_state["confirm_clear"] = False
+
+
+def on_record_change(widget_key, record_key):
+    chosen = st.session_state[widget_key]
+    records = st.session_state.setdefault("records", {})
+    if chosen == "未記錄":
+        records.pop(record_key, None)
+    else:
+        records[record_key] = chosen
+    st.session_state["ls_pending_save"] = True
+
+st.set_page_config(page_title="八字旺財日", page_icon="icon.png", layout="centered")
 st.markdown(
     "<style>h1{white-space:nowrap;font-size:1.7rem!important}"
     ".stSelectbox div[data-baseweb='select']{font-size:1.05rem}"
@@ -17,7 +70,7 @@ st.markdown(
 )
 st.title("八字旺財日")
 st.info(
-    "**1.** 先到排盤網站查詢八字（輸入農曆或西曆，姓名可填假名）\n\n"
+    "**1.** 先到排盤網站查詢八字（輸入農曆或西曆，性別要選正確，會影響大運；姓名可填假名）\n\n"
     "**2.** 之後按照結果輸入：四柱八個字、身旺／身弱、喜用／忌神、現行大運（可不輸入）。\n\n"
     "**3.** 按「計算未來30日旺財日」。"
 )
@@ -81,32 +134,44 @@ if "result" in st.session_state:
     today, top = result["today"], result["top"]
     end = today + timedelta(days=29)
     st.markdown(f"**計算範圍：{today.isoformat()} 至 {end.isoformat()}（30日）**")
-    st.caption("下面 Top 5 按分數高至低排，而不是按日期排。")
+    st.caption("下面 Top 5 先按分數選出，再按日期順序排列，方便輸入回測記錄。")
     if top[0]["score"] < 70:
         st.warning("未來30日沒有70分或以上的強旺財日，下面是相對最好的日子。")
-    records = st.session_state.setdefault("records", {})
+    if "records" not in st.session_state:
+        loaded = load_local_records()
+        if loaded is None:
+            st.caption("正在載入本機回測記錄……")
+            st.stop()
+        st.session_state["records"] = loaded
+    records = st.session_state["records"]
+    if st.session_state.pop("ls_pending_save", False):
+        save_local_records(records)
     week = "一二三四五六日"
-    for rank, r in enumerate(top, 1):
+    for rank, r in enumerate(sorted(top, key=lambda x: x["date"]), 1):
         with st.container(border=True):
-            left, right = st.columns([3, 1])
-            left.markdown(
-                f"**{rank}. {r['date'].isoformat()}（星期{week[r['date'].weekday()]}）"
-                f"{r['pillar']}日**　旺財日"
+            st.markdown(
+                "<div style='display:flex;justify-content:space-between;"
+                "align-items:flex-start;gap:8px'>"
+                "<div style='font-size:1.05rem;line-height:1.5'>"
+                f"<b style='white-space:nowrap'>{rank}. {r['date'].isoformat()}"
+                f"（星期{week[r['date'].weekday()]}）</b><br>"
+                f"<b>{r['pillar']}日</b>　旺財日</div>"
+                "<div style='font-size:1.6rem;font-weight:800;"
+                f"white-space:nowrap;text-align:right'>{r['score']}分</div></div>",
+                unsafe_allow_html=True,
             )
-            right.markdown(f"### {r['score']}分")
             st.caption("；".join(r["reasons"]) + f"\n\n旺財時：{r['best_hour']}")
             key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
             options = ["未記錄", "有意外收入", "投資賺", "破財", "無事"]
             current = records.get(key, "未記錄")
-            chosen = st.selectbox("回測記錄", options,
-                                  index=options.index(current), key=f"rec_{key}")
-            if chosen == "未記錄":
-                records.pop(key, None)
-            else:
-                records[key] = chosen
+            widget_key = f"rec_{key}"
+            st.selectbox("回測記錄", options,
+                         index=options.index(current), key=widget_key,
+                         on_change=on_record_change, args=(widget_key, key))
     st.caption(
         "分數是按目前權重試算，不保證有財運；節氣交界當日，流月可能相差數小時。"
-        "回測記錄只保存在目前瀏覽階段，請下載保存。"
+        "回測記錄會保存在此裝置的瀏覽器，同一裝置同一瀏覽器再開仍會保留；"
+        "換裝置或清除瀏覽器資料便會消失，建議下載備份。"
     )
     if records:
         buf = io.StringIO()
@@ -118,3 +183,8 @@ if "result" in st.session_state:
         st.download_button("下載回測記錄", buf.getvalue().encode("utf-8-sig"),
                            file_name="bazi-wealth-day-records.csv",
                            mime="text/csv", use_container_width=True)
+
+    if records:
+        confirm = st.checkbox("確認清除此裝置的全部回測記錄", key="confirm_clear")
+        st.button("清除本機回測記錄", disabled=not confirm,
+                  use_container_width=True, on_click=clear_all_records)
