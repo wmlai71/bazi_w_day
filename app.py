@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from bazi_core import BRANCHES, ELS, STEMS, STEM_EL, calculate, mode_info
+from bazi_core import BRANCHES, ELS, STEMS, STEM_EL, calculate, mode_info, score_day
 
 
 LS_KEY = "bazi_wealth_day_records"
@@ -61,6 +61,7 @@ def on_record_change(widget_key, record_key, meta=None):
         entry["cat"] = "其他" if chosen == "其他-自由輸入" else chosen
         records[record_key] = entry
     st.session_state["ls_pending_save"] = True
+    st.session_state["rec_generation"] = st.session_state.get("rec_generation", 0) + 1
 
 
 def on_other_text_change(text_key, record_key, meta=None):
@@ -70,6 +71,7 @@ def on_other_text_change(text_key, record_key, meta=None):
     entry["cat"] = f"其他：{text}" if text else "其他"
     records[record_key] = entry
     st.session_state["ls_pending_save"] = True
+    st.session_state["rec_generation"] = st.session_state.get("rec_generation", 0) + 1
 
 
 def record_cat(value):
@@ -97,6 +99,15 @@ try:
         try { if (window.top && window.top.document) targets.push(window.top.document); } catch (e) {}
         try { if (window.parent && window.parent.document && !targets.includes(window.parent.document)) targets.push(window.parent.document); } catch (e) {}
         targets.forEach(doc => {
+          doc.title = '八字旺財日';
+          const win = doc.defaultView;
+          if (win && !win.__baziTitleFix) {
+            win.__baziTitleFix = new MutationObserver(() => {
+              if (doc.title !== '八字旺財日') doc.title = '八字旺財日';
+            });
+            const titleEl = doc.querySelector('title');
+            if (titleEl) win.__baziTitleFix.observe(titleEl, {childList:true});
+          }
           doc.querySelectorAll("link[rel='apple-touch-icon']").forEach(e => e.remove());
           const link = doc.createElement('link');
           link.rel = 'apple-touch-icon';
@@ -158,7 +169,7 @@ if "saved_inputs" not in st.session_state:
         )
     except Exception:
         _res = ""
-    if _res is None:
+    if _res is None or (isinstance(_res, (list, tuple)) and len(_res) == 0):
         st.caption("正在載入上次輸入……")
         st.stop()
     _raw = _res[0] if isinstance(_res, (list, tuple)) else _res
@@ -188,9 +199,9 @@ avoid = st.pills("忌神", ELS, selection_mode="multi", default=_saved.get("avoi
 luck_cols = st.columns(2)
 _luck_saved = _saved.get("luck") or ["", ""]
 luck_stem = luck_cols[0].selectbox("現行大運天干", ["未輸入"] + list(STEMS),
-    index=(["未輸入"] + list(STEMS)).index(_luck_saved[0]) if _luck_saved[0] in STEMS else 0)
+    index=(["未輸入"] + list(STEMS)).index(_luck_saved[0]) if len(_luck_saved[0]) == 1 and _luck_saved[0] in STEMS else 0)
 luck_branch = luck_cols[1].selectbox("現行大運地支", ["未輸入"] + list(BRANCHES),
-    index=(["未輸入"] + list(BRANCHES)).index(_luck_saved[1]) if _luck_saved[1] in BRANCHES else 0)
+    index=(["未輸入"] + list(BRANCHES)).index(_luck_saved[1]) if len(_luck_saved[1]) == 1 and _luck_saved[1] in BRANCHES else 0)
 luck = ["" if luck_stem == "未輸入" else luck_stem,
         "" if luck_branch == "未輸入" else luck_branch]
 
@@ -235,6 +246,8 @@ if st.button("計算未來30日旺財日", type="primary", use_container_width=T
         "today": today, "info": calc_info, "top": top, "pillars": list(pillars),
         "strength": strength, "fav": list(fav), "avoid": list(avoid),
         "luck": list(luck),
+        "all_rows": [score_day(today + timedelta(days=i), pillars, fav, avoid,
+                               luck, calc_info) for i in range(30)],
     }
 
 if "result" in st.session_state:
@@ -293,6 +306,42 @@ if "result" in st.session_state:
                               placeholder="例如：收到舊債、買中獎券",
                               on_change=on_other_text_change,
                               args=(_text_key, key, meta))
+    with st.expander("全部30日記錄（每日入回測，加快分析）"):
+        st.caption("每日入一次嗰日結果，高、中、低分日子都有記錄，分析權重先準。")
+        for r in result.get("all_rows", []):
+            key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
+            options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
+            _cat = record_cat(records.get(key, "未記錄"))
+            current = "其他-自由輸入" if _cat.startswith("其他") else _cat
+            _other_text = _cat.split("：", 1)[1] if _cat.startswith("其他：") else ""
+            meta = {
+                "score": r["score"], "pillar": r["pillar"],
+                "mode": result["info"]["mode"],
+                "reasons": "；".join(r["reasons"]),
+                "strength": result.get("strength", ""),
+                "fav": "".join(result.get("fav", [])),
+                "avoid": "".join(result.get("avoid", [])),
+                "luck": "".join(result.get("luck", [])),
+            }
+            cols = st.columns([3, 2])
+            cols[0].markdown(
+                f"**{r['date'].isoformat()}（星期{week[r['date'].weekday()]}）**"
+                f"<br>{r['pillar']}日　**{r['score']}分**",
+                unsafe_allow_html=True,
+            )
+            widget_key = f"allrec_{st.session_state.get('rec_generation', 0)}_{key}"
+            with cols[1]:
+                st.selectbox("回測記錄", options,
+                             index=options.index(current), key=widget_key,
+                             label_visibility="collapsed",
+                             on_change=on_record_change, args=(widget_key, key, meta))
+                if current == "其他-自由輸入":
+                    _text_key = f"allother_{st.session_state.get('rec_generation', 0)}_{key}"
+                    st.text_input("其他（自由輸入）", value=_other_text, key=_text_key,
+                                  label_visibility="collapsed",
+                                  placeholder="自由輸入",
+                                  on_change=on_other_text_change,
+                                  args=(_text_key, key, meta))
     st.caption(
         "分數是按目前權重試算，不保證有財運；節氣交界當日，流月可能相差數小時。"
         "回測記錄會保存在此裝置的瀏覽器，同一裝置同一瀏覽器再開仍會保留；"
