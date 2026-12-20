@@ -315,8 +315,8 @@ if "result" in st.session_state:
                               placeholder="例如：收到舊債、買中獎券",
                               on_change=on_other_text_change,
                               args=(_text_key, key, meta))
-    with st.expander("全部30日記錄（每日入回測，加快分析）"):
-        st.caption("每日入一次嗰日結果，高、中、低分日子都有記錄，分析權重先準。")
+    with st.expander("全部30日記錄（每日輸入回測，加快分析）"):
+        st.caption("每日輸入當日結果，高、中、低分日子均有記錄，分析權重才準確。")
         for r in result.get("all_rows", []):
             key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
             options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
