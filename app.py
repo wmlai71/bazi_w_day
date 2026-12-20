@@ -51,14 +51,29 @@ def clear_all_records():
     st.session_state["confirm_clear"] = False
 
 
-def on_record_change(widget_key, record_key):
+def on_record_change(widget_key, record_key, meta=None):
     chosen = st.session_state[widget_key]
     records = st.session_state.setdefault("records", {})
     if chosen == "未記錄":
         records.pop(record_key, None)
     else:
-        records[record_key] = chosen
+        entry = dict(meta or {})
+        entry["cat"] = "其他" if chosen == "其他-自由輸入" else chosen
+        records[record_key] = entry
     st.session_state["ls_pending_save"] = True
+
+
+def on_other_text_change(text_key, record_key, meta=None):
+    text = (st.session_state.get(text_key) or "").strip()
+    records = st.session_state.setdefault("records", {})
+    entry = dict(meta or {})
+    entry["cat"] = f"其他：{text}" if text else "其他"
+    records[record_key] = entry
+    st.session_state["ls_pending_save"] = True
+
+
+def record_cat(value):
+    return value.get("cat", "未記錄") if isinstance(value, dict) else value
 
 st.set_page_config(page_title="八字旺財日", page_icon="icon.png", layout="centered")
 st.markdown(
@@ -133,7 +148,26 @@ st.link_button(
     use_container_width=True,
 )
 
-defaults = ["己", "巳", "丙", "子", "丙", "寅", "甲", "午"]
+# 記住輸入：由瀏覽器載入上次四柱／身強弱／喜忌／大運
+if "saved_inputs" not in st.session_state:
+    try:
+        from streamlit_js import st_js as _st_js_in
+        _res = _st_js_in(
+            "return localStorage.getItem('bazi_wealth_day_inputs');",
+            key="ls_load_inputs",
+        )
+    except Exception:
+        _res = ""
+    if _res is None:
+        st.caption("正在載入上次輸入……")
+        st.stop()
+    _raw = _res[0] if isinstance(_res, (list, tuple)) else _res
+    try:
+        st.session_state["saved_inputs"] = json.loads(_raw) if _raw else {}
+    except Exception:
+        st.session_state["saved_inputs"] = {}
+_saved = st.session_state["saved_inputs"]
+defaults = _saved.get("pillars") or ["己", "巳", "丙", "子", "丙", "寅", "甲", "午"]
 labels = ["年柱", "月柱", "日柱", "時柱"]
 pillars = []
 cols = st.columns(4)
@@ -147,15 +181,34 @@ for p in range(4):
                                     index=list(BRANCHES).index(defaults[p * 2 + 1]),
                                     label_visibility="collapsed"))
 
-strength = st.pills("身強弱", ["身旺", "身弱", "中和"], default="身旺")
-fav = st.pills("喜用神", ELS, selection_mode="multi", default=["土", "金"]) or []
-avoid = st.pills("忌神", ELS, selection_mode="multi", default=["火"]) or []
+strength = st.pills("身強弱", ["身旺", "身弱", "中和"], default=_saved.get("strength") or "身旺")
+fav = st.pills("喜用神", ELS, selection_mode="multi", default=_saved.get("fav") or ["土", "金"]) or []
+avoid = st.pills("忌神", ELS, selection_mode="multi", default=_saved.get("avoid") or ["火"]) or []
 
 luck_cols = st.columns(2)
-luck_stem = luck_cols[0].selectbox("現行大運天干", ["未輸入"] + list(STEMS))
-luck_branch = luck_cols[1].selectbox("現行大運地支", ["未輸入"] + list(BRANCHES))
+_luck_saved = _saved.get("luck") or ["", ""]
+luck_stem = luck_cols[0].selectbox("現行大運天干", ["未輸入"] + list(STEMS),
+    index=(["未輸入"] + list(STEMS)).index(_luck_saved[0]) if _luck_saved[0] in STEMS else 0)
+luck_branch = luck_cols[1].selectbox("現行大運地支", ["未輸入"] + list(BRANCHES),
+    index=(["未輸入"] + list(BRANCHES)).index(_luck_saved[1]) if _luck_saved[1] in BRANCHES else 0)
 luck = ["" if luck_stem == "未輸入" else luck_stem,
         "" if luck_branch == "未輸入" else luck_branch]
+
+_inputs_now = {"pillars": pillars, "strength": strength, "fav": fav,
+               "avoid": avoid, "luck": luck}
+if st.session_state.get("inputs_snapshot") != _inputs_now:
+    st.session_state["inputs_snapshot"] = _inputs_now
+    try:
+        from streamlit_js import st_js as _st_js_save_in
+        _counter = st.session_state.get("ls_input_counter", 0) + 1
+        st.session_state["ls_input_counter"] = _counter
+        _payload = json.dumps(_inputs_now, ensure_ascii=False)
+        _st_js_save_in(
+            f"localStorage.setItem('bazi_wealth_day_inputs', {json.dumps(_payload)}); return true;",
+            key=f"ls_save_inputs_{_counter}",
+        )
+    except Exception:
+        pass
 
 info = mode_info(pillars, strength, fav, avoid)
 weight = info["wealth_weight"]
@@ -180,6 +233,8 @@ if st.button("計算未來30日旺財日", type="primary", use_container_width=T
     calc_info, top = calculate(pillars, strength, fav, avoid, luck, today)
     st.session_state["result"] = {
         "today": today, "info": calc_info, "top": top, "pillars": list(pillars),
+        "strength": strength, "fav": list(fav), "avoid": list(avoid),
+        "luck": list(luck),
     }
 
 if "result" in st.session_state:
@@ -215,12 +270,29 @@ if "result" in st.session_state:
             )
             st.caption("；".join(r["reasons"]) + f"\n\n旺財時：{r['best_hour']}")
             key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
-            options = ["未記錄", "有意外收入", "投資賺", "破財", "無事"]
-            current = records.get(key, "未記錄")
+            options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
+            _cat = record_cat(records.get(key, "未記錄"))
+            current = "其他-自由輸入" if _cat.startswith("其他") else _cat
+            _other_text = _cat.split("：", 1)[1] if _cat.startswith("其他：") else ""
+            meta = {
+                "score": r["score"], "pillar": r["pillar"],
+                "mode": result["info"]["mode"],
+                "reasons": "；".join(r["reasons"]),
+                "strength": result.get("strength", ""),
+                "fav": "".join(result.get("fav", [])),
+                "avoid": "".join(result.get("avoid", [])),
+                "luck": "".join(result.get("luck", [])),
+            }
             widget_key = f"rec_{st.session_state.get('rec_generation', 0)}_{key}"
             st.selectbox("回測記錄", options,
                          index=options.index(current), key=widget_key,
-                         on_change=on_record_change, args=(widget_key, key))
+                         on_change=on_record_change, args=(widget_key, key, meta))
+            if current == "其他-自由輸入":
+                _text_key = f"other_{st.session_state.get('rec_generation', 0)}_{key}"
+                st.text_input("其他（自由輸入）", value=_other_text, key=_text_key,
+                              placeholder="例如：收到舊債、買中獎券",
+                              on_change=on_other_text_change,
+                              args=(_text_key, key, meta))
     st.caption(
         "分數是按目前權重試算，不保證有財運；節氣交界當日，流月可能相差數小時。"
         "回測記錄會保存在此裝置的瀏覽器，同一裝置同一瀏覽器再開仍會保留；"
@@ -229,10 +301,16 @@ if "result" in st.session_state:
     if records:
         buf = io.StringIO()
         writer = csv.writer(buf)
-        writer.writerow(["八字", "日期", "回測記錄"])
+        writer.writerow(["八字", "日期", "回測記錄", "分數", "日柱", "模式",
+                         "加分原因", "身強弱", "喜用", "忌神", "大運"])
         for key, value in sorted(records.items()):
             bazi, day = key.split("|", 1)
-            writer.writerow([bazi, day, value])
+            v = value if isinstance(value, dict) else {"cat": value}
+            writer.writerow([bazi, day, v.get("cat", ""), v.get("score", ""),
+                             v.get("pillar", ""), v.get("mode", ""),
+                             v.get("reasons", ""), v.get("strength", ""),
+                             v.get("fav", ""), v.get("avoid", ""),
+                             v.get("luck", "")])
         st.download_button("下載回測記錄", buf.getvalue().encode("utf-8-sig"),
                            file_name="bazi-wealth-day-records.csv",
                            mime="text/csv", use_container_width=True)
