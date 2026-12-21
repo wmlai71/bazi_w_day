@@ -398,7 +398,7 @@ if "result" in st.session_state:
                 _d.text((60, _ty + 60 + _i * 52),
                         f"{_r['date'].isoformat()}（星期{'一二三四五六日'[_r['date'].weekday()]}）"
                         f"　{_r['pillar']}日　{_r['score']}分　旺財時：{_r['best_hour']}",
-                        font=_font(32), fill="#222222")
+                        font=_font(28), fill="#222222")
             _buf = io.BytesIO()
             _img.save(_buf, "PDF", resolution=150)
             st.download_button("下載月曆 PDF（彩色，可列印）", _buf.getvalue(),
