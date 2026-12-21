@@ -362,7 +362,7 @@ if "result" in st.session_state:
                     + f"　{result.get('strength','')}　喜{''.join(result.get('fav', []))}"
                     + f"　忌{''.join(result.get('avoid', []))}")
             _d.text((_W//2, 200), _sub, font=_font(30), anchor="mm", fill="#555555")
-            _x0, _y0, _cw, _ch = 60, 260, (_W - 120) // 7, 190
+            _x0, _y0, _cw, _ch = 60, 245, (_W - 120) // 7, 150
             for _i, _w in enumerate("日一二三四五六"):
                 _d.rectangle([_x0+_i*_cw, _y0, _x0+(_i+1)*_cw, _y0+60], fill="#7b1f1f")
                 _d.text((_x0+_i*_cw+_cw//2, _y0+30), f"星期{_w}",
@@ -381,18 +381,18 @@ if "result" in st.session_state:
                     _d.rectangle([_cx+3, _cy+3, _cx+_cw-3, _cy+_ch-3],
                                  outline="#c0392b", width=5)
                 _star = "★" if _r["score"] == _best else ""
-                _d.text((_cx+14, _cy+12), f"{_r['date'].day}{_star}",
-                        font=_font(40, True), fill="#222222")
-                _d.text((_cx+_cw//2, _cy+95), _r["pillar"] + "日",
-                        font=_font(34), anchor="mm", fill="#333333")
-                _d.text((_cx+_cw//2, _cy+150), f"{_r['score']}分",
-                        font=_font(38, True), anchor="mm", fill="#7b1f1f")
-            _yy = _y0 + 60 + ((len(_pcells) + 6) // 7) * _ch + 40
+                _d.text((_cx+14, _cy+8), f"{_r['date'].day}{_star}",
+                        font=_font(36, True), fill="#222222")
+                _d.text((_cx+_cw//2, _cy+78), _r["pillar"] + "日",
+                        font=_font(32), anchor="mm", fill="#333333")
+                _d.text((_cx+_cw//2, _cy+120), f"{_r['score']}分",
+                        font=_font(34, True), anchor="mm", fill="#7b1f1f")
+            _yy = _y0 + 60 + ((len(_pcells) + 6) // 7) * _ch + 30
             _d.text((60, _yy), "★ 本月最高分　紅框：今日　顏色越深分數越高",
                     font=_font(30), fill="#555555")
             _d.text((60, _yy+55), "分數按目前權重試算，不保證有財運。",
                     font=_font(28), fill="#888888")
-            _ty = _yy + 130
+            _ty = _yy + 115
             _d.text((60, _ty), "未來30日最旺日", font=_font(38, True), fill="#7b1f1f")
             for _i, _r in enumerate(sorted(result["top"], key=lambda x: x["date"])):
                 _d.text((60, _ty + 60 + _i * 52),
