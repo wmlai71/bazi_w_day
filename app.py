@@ -396,7 +396,7 @@ if "result" in st.session_state:
             _d.text((60, _ty), "未來30日最旺日", font=_font(38, True), fill="#7b1f1f")
             for _i, _r in enumerate(sorted(result["top"], key=lambda x: x["date"])):
                 _d.text((60, _ty + 60 + _i * 52),
-                        f"{_r['date'].isoformat()}（星期{'一二三四五六日'[_r['date'].weekday()]}）"
+                        f"{_r['date'].isoformat()} (星期{'一二三四五六日'[_r['date'].weekday()]})"
                         f"　{_r['pillar']}日　{_r['score']}分　旺財時：{_r['best_hour']}",
                         font=_font(28), fill="#222222")
             _buf = io.BytesIO()
