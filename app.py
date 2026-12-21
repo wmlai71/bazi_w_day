@@ -1,3 +1,4 @@
+import calendar as _calendar
 import csv
 import io
 import json
@@ -315,6 +316,43 @@ if "result" in st.session_state:
                               placeholder="例如：收到舊債、買中獎券",
                               on_change=on_other_text_change,
                               args=(_text_key, key, meta))
+    with st.expander(f"本月財運月曆（{today.year}年{today.month}月）"):
+        _first = today.replace(day=1)
+        _ndays = _calendar.monthrange(today.year, today.month)[1]
+        _rows = [score_day(_first + timedelta(days=i), result["pillars"],
+                           result.get("fav", []), result.get("avoid", []),
+                           result.get("luck", []), result["info"])
+                 for i in range(_ndays)]
+        _best = max(r["score"] for r in _rows)
+        def _bg(s):
+            return ("#f8d7da" if s >= 70 else "#fdebd0" if s >= 50
+                    else "#fef9e7" if s >= 30 else "#f2f3f4")
+        _cells = ["<td></td>"] * ((_first.weekday() + 1) % 7)
+        for r in _rows:
+            _mark = "★" if r["score"] == _best else ""
+            _today = "outline:2px solid #c0392b;" if r["date"] == today else ""
+            _cells.append(
+                f"<td style='background:{_bg(r['score'])};{_today}'>"
+                f"<b>{r['date'].day}</b>{_mark}<br>{r['pillar']}<br>{r['score']}分</td>")
+        while len(_cells) % 7:
+            _cells.append("<td></td>")
+        _trs = "".join("<tr>" + "".join(_cells[i:i+7]) + "</tr>"
+                       for i in range(0, len(_cells), 7))
+        _table = (
+            "<table style='width:100%;border-collapse:collapse;text-align:center;"
+            "font-size:0.8rem'>"
+            "<tr>" + "".join(f"<th>星期{w}</th>" for w in "日一二三四五六") + "</tr>"
+            + _trs + "</table>")
+        st.markdown(_table, unsafe_allow_html=True)
+        st.caption("★ 為本月最高分日子，紅框為今日。顏色越深分數越高。")
+        _html = ("<html><head><meta charset='utf-8'>"
+                 f"<title>{today.year}年{today.month}月財運月曆</title>"
+                 "<style>td,th{border:1px solid #999;padding:8px}</style></head><body>"
+                 f"<h2>八字旺財日 {today.year}年{today.month}月財運月曆</h2>"
+                 + _table + "</body></html>")
+        st.download_button("下載月曆（可列印）", _html.encode("utf-8"),
+                           file_name=f"bazi-calendar-{today.year}-{today.month:02d}.html",
+                           mime="text/html", use_container_width=True)
     with st.expander("全部記錄（過去7日＋未來30日，每日輸入回測）"):
         st.caption("每日輸入當日結果，忘記輸入可於7日內補填。高、中、低分日子均有記錄，分析權重才準確。")
         for r in result.get("all_rows", []):
