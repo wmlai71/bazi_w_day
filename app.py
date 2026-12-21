@@ -345,14 +345,60 @@ if "result" in st.session_state:
             + _trs + "</table>")
         st.markdown(_table, unsafe_allow_html=True)
         st.caption("★ 為本月最高分日子，紅框為今日。顏色越深分數越高。")
-        _html = ("<html><head><meta charset='utf-8'>"
-                 f"<title>{today.year}年{today.month}月財運月曆</title>"
-                 "<style>td,th{border:1px solid #999;padding:8px}</style></head><body>"
-                 f"<h2>八字旺財日 {today.year}年{today.month}月財運月曆</h2>"
-                 + _table + "</body></html>")
-        st.download_button("下載月曆（可列印）", _html.encode("utf-8"),
-                           file_name=f"bazi-calendar-{today.year}-{today.month:02d}.html",
-                           mime="text/html", use_container_width=True)
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+            _W, _H = 1240, 1754
+            _img = Image.new("RGB", (_W, _H), "white")
+            _d = ImageDraw.Draw(_img)
+            def _font(sz, bold=False):
+                return ImageFont.truetype(
+                    "calendar_font_bold.ttf" if bold else "calendar_font.ttf", sz)
+            _d.text((_W//2, 70), "八字旺財日", font=_font(64, True),
+                    anchor="mm", fill="#7b1f1f")
+            _d.text((_W//2, 145), f"{today.year}年{today.month}月財運月曆",
+                    font=_font(42, True), anchor="mm", fill="#222222")
+            _sub = ("八字：" + " ".join("".join(result["pillars"][i:i+2])
+                    for i in range(0, 8, 2))
+                    + f"　{result.get('strength','')}　喜{''.join(result.get('fav', []))}"
+                    + f"　忌{''.join(result.get('avoid', []))}")
+            _d.text((_W//2, 200), _sub, font=_font(30), anchor="mm", fill="#555555")
+            _x0, _y0, _cw, _ch = 60, 260, (_W - 120) // 7, 190
+            for _i, _w in enumerate("日一二三四五六"):
+                _d.rectangle([_x0+_i*_cw, _y0, _x0+(_i+1)*_cw, _y0+60], fill="#7b1f1f")
+                _d.text((_x0+_i*_cw+_cw//2, _y0+30), f"星期{_w}",
+                        font=_font(30, True), anchor="mm", fill="white")
+            _pcells = [None] * ((_first.weekday() + 1) % 7) + _rows
+            while len(_pcells) % 7:
+                _pcells.append(None)
+            for _idx, _r in enumerate(_pcells):
+                _cx, _cy = _x0 + (_idx % 7) * _cw, _y0 + 60 + (_idx // 7) * _ch
+                if _r is None:
+                    _d.rectangle([_cx, _cy, _cx+_cw, _cy+_ch], outline="#cccccc")
+                    continue
+                _d.rectangle([_cx, _cy, _cx+_cw, _cy+_ch],
+                             fill=_bg(_r["score"]), outline="#999999", width=2)
+                if _r["date"] == today:
+                    _d.rectangle([_cx+3, _cy+3, _cx+_cw-3, _cy+_ch-3],
+                                 outline="#c0392b", width=5)
+                _star = "★" if _r["score"] == _best else ""
+                _d.text((_cx+14, _cy+12), f"{_r['date'].day}{_star}",
+                        font=_font(40, True), fill="#222222")
+                _d.text((_cx+_cw//2, _cy+95), _r["pillar"] + "日",
+                        font=_font(34), anchor="mm", fill="#333333")
+                _d.text((_cx+_cw//2, _cy+150), f"{_r['score']}分",
+                        font=_font(38, True), anchor="mm", fill="#7b1f1f")
+            _yy = _y0 + 60 + ((len(_pcells) + 6) // 7) * _ch + 40
+            _d.text((60, _yy), "★ 本月最高分　紅框：今日　顏色越深分數越高",
+                    font=_font(30), fill="#555555")
+            _d.text((60, _yy+55), "分數按目前權重試算，不保證有財運。",
+                    font=_font(28), fill="#888888")
+            _buf = io.BytesIO()
+            _img.save(_buf, "PDF", resolution=150)
+            st.download_button("下載月曆 PDF（彩色，可列印）", _buf.getvalue(),
+                               file_name=f"bazi-calendar-{today.year}-{today.month:02d}.pdf",
+                               mime="application/pdf", use_container_width=True)
+        except Exception:
+            st.caption("月曆 PDF 生成失敗，請稍後再試。")
     with st.expander("全部記錄（過去7日＋未來30日，每日輸入回測）"):
         st.caption("每日輸入當日結果，忘記輸入可於7日內補填。高、中、低分日子均有記錄，分析權重才準確。")
         for r in result.get("all_rows", []):
