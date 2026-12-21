@@ -17,19 +17,26 @@ def load_local_records():
     """由瀏覽器 localStorage 載入回測記錄；未載入完成回傳 None。"""
     from streamlit_js import st_js
 
+    # 包一層 JSON，令「未載入」同「載入咗但冇記錄」分得開，
+    # 避免新 session 未載入完成就當空記錄、之後儲存覆蓋舊記錄。
     result = st_js(
-        f"return localStorage.getItem('{LS_KEY}');", key="ls_load_records"
+        f"return JSON.stringify({{v: localStorage.getItem('{LS_KEY}')}});",
+        key="ls_load_records",
     )
     if not result:
         return None
     raw = result[0] if isinstance(result, (list, tuple)) else result
     if not raw:
-        return {}
+        return None
     try:
-        data = json.loads(raw)
+        wrapped = json.loads(raw)
+        inner = wrapped.get("v") if isinstance(wrapped, dict) else None
+        if not inner:
+            return {}
+        data = json.loads(inner)
         return data if isinstance(data, dict) else {}
     except Exception:
-        return {}
+        return None
 
 
 def save_local_records(records):
@@ -174,19 +181,22 @@ if "saved_inputs" not in st.session_state:
     try:
         from streamlit_js import st_js as _st_js_in
         _res = _st_js_in(
-            "return localStorage.getItem('bazi_wealth_day_inputs');",
+            "return JSON.stringify({v: localStorage.getItem('bazi_wealth_day_inputs')});",
             key="ls_load_inputs",
         )
     except Exception:
         _res = ""
-    if _res is None or (isinstance(_res, (list, tuple)) and len(_res) == 0):
+    _raw = _res[0] if isinstance(_res, (list, tuple)) and _res else _res
+    if not _raw:
         st.caption("正在載入上次輸入……")
         st.stop()
-    _raw = _res[0] if isinstance(_res, (list, tuple)) else _res
     try:
-        st.session_state["saved_inputs"] = json.loads(_raw) if _raw else {}
+        _wrapped = json.loads(_raw)
+        _inner = _wrapped.get("v") if isinstance(_wrapped, dict) else None
+        st.session_state["saved_inputs"] = json.loads(_inner) if _inner else {}
     except Exception:
-        st.session_state["saved_inputs"] = {}
+        st.caption("正在載入上次輸入……")
+        st.stop()
 _saved = st.session_state["saved_inputs"]
 defaults = _saved.get("pillars") or ["己", "巳", "丙", "子", "丙", "寅", "甲", "午"]
 labels = ["年柱", "月柱", "日柱", "時柱"]
