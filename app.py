@@ -256,7 +256,7 @@ if st.button("計算未來30日旺財日", type="primary", use_container_width=T
         "strength": strength, "fav": list(fav), "avoid": list(avoid),
         "luck": list(luck),
         "all_rows": [score_day(today + timedelta(days=i), pillars, fav, avoid,
-                               luck, calc_info) for i in range(30)],
+                               luck, calc_info) for i in range(-7, 30)],
     }
 
 if "result" in st.session_state:
@@ -315,8 +315,8 @@ if "result" in st.session_state:
                               placeholder="例如：收到舊債、買中獎券",
                               on_change=on_other_text_change,
                               args=(_text_key, key, meta))
-    with st.expander("全部30日記錄（每日輸入回測，加快分析）"):
-        st.caption("每日輸入當日結果，高、中、低分日子均有記錄，分析權重才準確。")
+    with st.expander("全部記錄（過去7日＋未來30日，每日輸入回測）"):
+        st.caption("每日輸入當日結果，忘記輸入可於7日內補填。高、中、低分日子均有記錄，分析權重才準確。")
         for r in result.get("all_rows", []):
             key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
             options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
