@@ -269,17 +269,22 @@ if overlap:
 
 if st.button("計算未來30日旺財日", type="primary", use_container_width=True,
              disabled=bool(bad or overlap)):
+    if st.session_state.get("show_result"):
+        st.session_state["show_result"] = False
+    else:
+        st.session_state["show_result"] = True
     today = datetime.now(ZoneInfo("Asia/Hong_Kong")).date()
-    calc_info, top = calculate(pillars, strength, fav, avoid, luck, today)
-    st.session_state["result"] = {
-        "today": today, "info": calc_info, "top": top, "pillars": list(pillars),
-        "strength": strength, "fav": list(fav), "avoid": list(avoid),
-        "luck": list(luck),
-        "all_rows": [score_day(today + timedelta(days=i), pillars, fav, avoid,
-                               luck, calc_info) for i in range(-7, 30)],
-    }
+    if st.session_state["show_result"]:
+        calc_info, top = calculate(pillars, strength, fav, avoid, luck, today)
+        st.session_state["result"] = {
+            "today": today, "info": calc_info, "top": top, "pillars": list(pillars),
+            "strength": strength, "fav": list(fav), "avoid": list(avoid),
+            "luck": list(luck),
+            "all_rows": [score_day(today + timedelta(days=i), pillars, fav, avoid,
+                                   luck, calc_info) for i in range(-7, 30)],
+        }
 
-if "result" in st.session_state:
+if "result" in st.session_state and st.session_state.get("show_result", True):
     result = st.session_state["result"]
     today, top = result["today"], result["top"]
     end = today + timedelta(days=29)
