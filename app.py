@@ -426,41 +426,46 @@ if "result" in st.session_state:
         except Exception:
             st.caption("月曆 PDF 生成失敗，請稍後再試。")
     with st.expander("全部記錄（過去7日＋未來30日，每日輸入回測）"):
-        st.caption("每日輸入當日結果，忘記輸入可於7日內補填。高、中、低分日子均有記錄，分析權重才準確。")
-        for r in result.get("all_rows", []):
-            key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
-            options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
-            _cat = record_cat(records.get(key, "未記錄"))
-            current = "其他-自由輸入" if _cat.startswith("其他") else _cat
-            _other_text = _cat.split("：", 1)[1] if _cat.startswith("其他：") else ""
-            meta = {
-                "score": r["score"], "pillar": r["pillar"],
-                "mode": result["info"]["mode"],
-                "reasons": "；".join(r["reasons"]),
-                "strength": result.get("strength", ""),
-                "fav": "".join(result.get("fav", [])),
-                "avoid": "".join(result.get("avoid", [])),
-                "luck": "".join(result.get("luck", [])),
-            }
-            cols = st.columns([3, 2])
-            cols[0].markdown(
-                f"**{r['date'].isoformat()}（星期{week[r['date'].weekday()]}）**"
-                f"<br>{r['pillar']}日　**{r['score']}分**",
-                unsafe_allow_html=True,
-            )
-            widget_key = f"allrec_{st.session_state.get('rec_generation', 0)}_{key}"
-            with cols[1]:
-                st.selectbox("回測記錄", options,
-                             index=options.index(current), key=widget_key,
-                             label_visibility="collapsed",
-                             on_change=on_record_change, args=(widget_key, key, meta))
-                if current == "其他-自由輸入":
-                    _text_key = f"allother_{st.session_state.get('rec_generation', 0)}_{key}"
-                    st.text_input("其他（自由輸入）", value=_other_text, key=_text_key,
-                                  label_visibility="collapsed",
-                                  placeholder="自由輸入",
-                                  on_change=on_other_text_change,
-                                  args=(_text_key, key, meta))
+        @st.fragment
+        def _render_all_records():
+            st.caption("每日輸入當日結果，忘記輸入可於7日內補填。高、中、低分日子均有記錄，分析權重才準確。")
+            for r in result.get("all_rows", []):
+                key = "".join(result["pillars"]) + "|" + r["date"].isoformat()
+                options = ["未記錄", "有意外收入", "投資賺", "破財", "無事", "其他-自由輸入"]
+                _cat = record_cat(records.get(key, "未記錄"))
+                current = "其他-自由輸入" if _cat.startswith("其他") else _cat
+                _other_text = _cat.split("：", 1)[1] if _cat.startswith("其他：") else ""
+                meta = {
+                    "score": r["score"], "pillar": r["pillar"],
+                    "mode": result["info"]["mode"],
+                    "reasons": "；".join(r["reasons"]),
+                    "strength": result.get("strength", ""),
+                    "fav": "".join(result.get("fav", [])),
+                    "avoid": "".join(result.get("avoid", [])),
+                    "luck": "".join(result.get("luck", [])),
+                }
+                cols = st.columns([3, 2])
+                cols[0].markdown(
+                    f"**{r['date'].isoformat()}（星期{week[r['date'].weekday()]}）**"
+                    f"<br>{r['pillar']}日　**{r['score']}分**",
+                    unsafe_allow_html=True,
+                )
+                widget_key = f"allrec_{st.session_state.get('rec_generation', 0)}_{key}"
+                with cols[1]:
+                    st.selectbox("回測記錄", options,
+                                 index=options.index(current), key=widget_key,
+                                 label_visibility="collapsed",
+                                 on_change=on_record_change, args=(widget_key, key, meta))
+                    if current == "其他-自由輸入":
+                        _text_key = f"allother_{st.session_state.get('rec_generation', 0)}_{key}"
+                        st.text_input("其他（自由輸入）", value=_other_text, key=_text_key,
+                                      label_visibility="collapsed",
+                                      placeholder="自由輸入",
+                                      on_change=on_other_text_change,
+                                      args=(_text_key, key, meta))
+            if st.session_state.pop("ls_pending_save", False):
+                save_local_records(st.session_state["records"])
+        _render_all_records()
     st.caption(
         "分數是按目前權重試算，不保證有財運；節氣交界當日，流月可能相差數小時。"
         "回測記錄會保存在此裝置的瀏覽器，同一裝置同一瀏覽器再開仍會保留；"
