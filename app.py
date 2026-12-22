@@ -69,7 +69,12 @@ def on_record_change(widget_key, record_key, meta=None):
         entry["cat"] = "其他" if chosen == "其他-自由輸入" else chosen
         records[record_key] = entry
     st.session_state["ls_pending_save"] = True
-    st.session_state["rec_generation"] = st.session_state.get("rec_generation", 0) + 1
+    # 同步另一處同一日嘅下拉框，唔換 widget key，避免頁面跳返頂
+    gen = st.session_state.get("rec_generation", 0)
+    for prefix in ("rec", "allrec"):
+        k = f"{prefix}_{gen}_{record_key}"
+        if k != widget_key:
+            st.session_state[k] = chosen
 
 
 def on_other_text_change(text_key, record_key, meta=None):
@@ -79,7 +84,11 @@ def on_other_text_change(text_key, record_key, meta=None):
     entry["cat"] = f"其他：{text}" if text else "其他"
     records[record_key] = entry
     st.session_state["ls_pending_save"] = True
-    st.session_state["rec_generation"] = st.session_state.get("rec_generation", 0) + 1
+    gen = st.session_state.get("rec_generation", 0)
+    for prefix in ("other", "allother"):
+        k = f"{prefix}_{gen}_{record_key}"
+        if k != text_key:
+            st.session_state[k] = text
 
 
 def record_cat(value):
